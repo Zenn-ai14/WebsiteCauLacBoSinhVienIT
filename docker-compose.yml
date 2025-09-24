@@ -1,0 +1,36 @@
+version: '3.8'
+services:
+  db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: clbitdb
+    ports:
+      - '5432:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+  backend:
+    build: ./server
+    command: npm run dev
+    volumes:
+      - ./server:/app
+    ports:
+      - '5000:5000'
+    environment:
+      - DATABASE_URL=postgresql://user:password@db:5432/clbitdb
+      - JWT_SECRET=your_jwt_secret
+    depends_on:
+      - db
+  frontend:
+    build: ./client
+    command: npm run dev
+    volumes:
+      - ./client:/app
+    ports:
+      - '5173:5173'
+    depends_on:
+      - backend
+volumes:
+  db_data:

@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   // Admin, BCN, TruongBan, ThanhVien
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  member    Member?
+  attendances Attendance[]  // Quan hệ với Attendance
+}
+
+model Member {
+  id          Int           @id @default(autoincrement())
+  userId      Int           @unique
+  user        User          @relation(fields: [userId], references: [id])
+  phone       String?
+  faculty     String?
+  class       String?
+  joinDate    DateTime?
+  events      Registration[]
+  attendances Attendance[]  // Thêm quan hệ ngược với Attendance
+  documents   Document[]    // Thêm quan hệ với Document
+  forumPosts  ForumPost[]   // Thêm quan hệ với ForumPost
+  forumComments ForumComment[] // Thêm quan hệ với ForumComment
+  posts       Post[]        // Thêm quan hệ với Post
+}
+
+model Event {
+  id            Int             @id @default(autoincrement())
+  title         String
+  description   String?
+  startTime     DateTime
+  endTime       DateTime
+  location      String?
+  quota         Int?
+  qrCode        String?         // Đổi thành optional
+  qrExpiry      DateTime?      // QR code expiry time
+  status        String         @default("upcoming") // upcoming, ongoing, completed, cancelled
+  type          String         @default("GENERAL") // GENERAL, TRAINING, MEETING, VOLUNTEER, SEMINAR
+  priority      String         @default("NORMAL")  // HIGH, NORMAL, LOW
+  isPublic      Boolean        @default(true)     // Public or private event
+  isArchived    Boolean        @default(false)    // Event archived status
+  autoClose     Boolean        @default(true)     // Automatically close registration when quota is reached
+  minMembers    Int?           // Minimum number of members required
+  coverImage    String?        // URL to event cover image
+  registrations Registration[]
+  attendances   Attendance[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @default(now()) @updatedAt
+  createdBy     Int           @default(1)      // Default to admin user (ID: 1)
+}
+
+model Registration {
+  id        Int      @id @default(autoincrement())
+  memberId  Int
+  eventId   Int
+  status    String   // pending, approved, rejected
+  createdAt DateTime @default(now())
+  member    Member   @relation(fields: [memberId], references: [id])
+  event     Event    @relation(fields: [eventId], references: [id])
+}
+
+model Attendance {
+  id        Int      @id @default(autoincrement())
+  eventId   Int
+  email     String   // Email của người điểm danh
+  userId    Int?     // Null nếu người dùng chưa đăng nhập
+  memberId  Int?     // Null nếu email chưa có trong hệ thống
+  time      DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id])
+  member    Member?  @relation(fields: [memberId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model Fund {
+  id          Int      @id @default(autoincrement())
+  type        String   // "in" (thu) hoặc "out" (chi)
+  amount      Float
+  description String?  // Đổi từ note thành description
+  date        DateTime @default(now()) // Thêm field date
+  createdBy   Int?     // Cho phép null
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  createdBy Int
+}
+
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  action    String
+  createdAt DateTime @default(now())
+}
+
+model DocumentCategory {
+  id          Int        @id @default(autoincrement())
+  name        String
+  description String?
+  documents   Document[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Document {
+  id          Int              @id @default(autoincrement())
+  title       String
+  description String?
+  fileUrl     String
+  tags        String?
+  views       Int              @default(0)
+  category    DocumentCategory @relation(fields: [categoryId], references: [id])
+  categoryId  Int
+  uploadedBy  Member           @relation(fields: [uploadedById], references: [id])
+  uploadedById Int
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model ForumPost {
+  id          Int            @id @default(autoincrement())
+  title       String
+  content     String
+  status      String         @default("pending") // pending, approved, rejected
+  views       Int            @default(0)
+  author      Member         @relation(fields: [authorId], references: [id])
+  authorId    Int
+  approvedBy  Int?           // ID của admin phê duyệt
+  approvedAt  DateTime?      // Thời gian phê duyệt
+  comments    ForumComment[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model ForumComment {
+  id        Int       @id @default(autoincrement())
+  content   String
+  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId    Int
+  author    Member    @relation(fields: [authorId], references: [id])
+  authorId  Int
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  color       String?  // Màu cho category (hex color)
+  posts       Post[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Post {
+  id          Int      @id @default(autoincrement())
+  title       String
+  slug        String   @unique
+  excerpt     String?  // Tóm tắt bài viết
+  content     String   // Nội dung chính
+  featuredImage String? // Ảnh đại diện
+  status      String   @default("draft") // draft, published, archived
+  views       Int      @default(0)
+  likes       Int      @default(0)
+  tags        String?  // JSON array of tags
+  metaTitle   String?  // SEO title
+  metaDescription String? // SEO description
+  publishedAt DateTime?
+  category    Category @relation(fields: [categoryId], references: [id])
+  categoryId  Int
+  author      Member   @relation(fields: [authorId], references: [id])
+  authorId    Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
